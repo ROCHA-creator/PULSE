@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Pulse — Corrida e Caminhada</title>
+  <style>
+    :root {
+      --bg: #09090B;
+      --sf: #18181B;
+      --sh: #27272A;
+      --ac: #A3E635;
+      --ink: #09090B;
+      --tx: #FAFAFA;
+      --mu: #A1A1AA;
+      --er: #EF4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: #000; color: var(--tx); display: flex; justify-content: center; min-height: 100vh; }
+    .app { width: 100%; max-width: 430px; background: var(--bg); min-height: 100vh; display: flex; flex-direction: column; position: relative; overflow-x: hidden; }
+    .screen { flex: 1; padding: 20px 20px 92px; display: none; flex-direction: column; gap: 14px; }
+    .screen.active { display: flex; }
+    h1 { font-size: 36px; font-weight: 900; margin-top: 8px; }
+    h2 { font-size: 22px; font-weight: 800; }
+    .row { display: flex; gap: 12px; }
+    .between { display: flex; justify-content: space-between; align-items: center; }
+    .card { background: var(--sf); border-radius: 20px; padding: 16px; flex: 1; }
+    .big { font-size: 44px; font-weight: 900; line-height: 1.05; }
+    .mu { color: var(--mu); font-size: 14px; font-weight: 700; }
+    .ac { color: var(--ac); font-size: 14px; font-weight: 800; cursor: pointer; }
+    .p { font-size: 15px; line-height: 1.45; color: var(--tx); }
+    .btn { background: var(--ac); color: var(--ink); border: none; border-radius: 16px; min-height: 54px; font-size: 16px; font-weight: 800; cursor: pointer; width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    .btn.sec { background: var(--sh); color: var(--tx); }
+    .btn.sm { min-height: 40px; padding: 0 14px; width: auto; font-size: 13px; border-radius: 12px; }
+    .pill { background: var(--ac); color: var(--ink); padding: 6px 12px; border-radius: 10px; font-size: 12px; font-weight: 900; border: none; cursor: pointer; }
+    input { background: var(--sf); border: 1px solid var(--sh); color: var(--tx); border-radius: 14px; min-height: 50px; padding: 0 14px; font-size: 15px; width: 100%; outline: none; }
+    input:focus { border-color: var(--ac); }
+
+    .tabbar { position: fixed; bottom: 0; width: 100%; max-width: 430px; height: 72px; background: var(--sf); display: flex; border-top: 1px solid #222; z-index: 10; }
+    .tab { flex: 1; background: none; border: none; color: var(--mu); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 12px; font-weight: 800; cursor: pointer; }
+    .tab.active { color: var(--ac); }
+    .tab svg { width: 22px; height: 22px; fill: currentColor; }
+
+    .seg { display: flex; background: var(--sf); border-radius: 14px; padding: 4px; gap: 4px; }
+    .seg button { flex: 1; min-height: 40px; border: none; border-radius: 10px; background: none; color: var(--mu); font-size: 13px; font-weight: 800; cursor: pointer; }
+    .seg button.active { background: var(--ac); color: var(--ink); }
+
+    .map-box { background: #111317; border-radius: 20px; height: 250px; position: relative; overflow: hidden; border: 1px solid var(--sh); display: flex; align-items: center; justify-content: center; }
+    .map-grid { position: absolute; inset: 0; background-image: linear-gradient(#1f2229 1px, transparent 1px), linear-gradient(90deg, #1f2229 1px, transparent 1px); background-size: 28px 28px; }
+    .badge-live { background: var(--sf); color: var(--ac); padding: 12px; border-radius: 14px; text-align: center; font-weight: 800; font-size: 16px; }
+
+    .modal { position: fixed; inset: 0; background: var(--bg); max-width: 430px; margin: 0 auto; padding: 20px; z-index: 30; display: none; flex-direction: column; gap: 14px; overflow-y: auto; }
+    .modal.open { display: flex; }
+    .plan-opt { background: var(--sf); border: 2px solid transparent; border-radius: 18px; padding: 16px; cursor: pointer; }
+    .plan-opt.selected { border-color: var(--ac); background: #1E2418; }
+    .photo-card { background: var(--sf); border-radius: 18px; overflow: hidden; }
+    .photo-card img { width: 100%; height: 220px; object-fit: cover; display: block; background: var(--sh); }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+<div class="app">
+
+  <!-- LOGIN -->
+  <div id="scr-login" class="screen active" style="justify-content:center; padding-bottom:20px;">
+    <div style="font-size:54px; font-weight:900; color:var(--ac);">Pulse</div>
+    <p class="mu" style="font-size:17px; margin-bottom:12px;">Corrida e caminhada, no seu ritmo.</p>
+    <input id="login-email" type="email" placeholder="E-mail" value="corredor@pulse.app" />
+    <input id="login-pass" type="password" placeholder="Senha (mín. 6 caracteres)" value="123456" />
+    <p id="login-msg" class="mu"></p>
+    <button class="btn" onclick="doLogin()">Entrar</button>
+    <button class="btn sec" onclick="doLogin()">Criar conta</button>
+  </div>
+
+  <!-- ABA 1: INÍCIO -->
+  <div id="scr-home" class="screen">
+    <div class="between">
+      <h1>Bora correr</h1>
+      <button id="btn-pro-badge" class="pill" onclick="openModal('modal-paywall')">SEJA PRO</button>
+    </div>
+
+    <div class="row">
+      <div class="card">
+        <div class="big" id="stat-streak">4</div>
+        <div class="mu">dias seguidos</div>
+      </div>
+      <div class="card">
+        <div class="big" id="stat-km">18,5</div>
+        <div class="mu">km neste mês</div>
+      </div>
+    </div>
+
+    <div class="card" style="flex:none; display:flex; flex-direction:column; gap:12px;">
+      <div class="between">
+        <span class="mu" id="plan-label">Plano: Primeiro 5K</span>
+        <span class="ac" onclick="handleOpenPlans()">Trocar plano</span>
+      </div>
+      <h2 id="workout-title">Base aeróbica leve</h2>
+      <p class="p" id="workout-desc">5 min andando, 8 × (1:30 correndo + 1:00 andando), 5 min desaquecimento.</p>
+      <button class="btn" onclick="startRun(true)">Iniciar treino de hoje</button>
+      <button class="btn sec" onclick="startRun(false)">Corrida ou caminhada livre</button>
+    </div>
+
+    <span class="mu" style="cursor:pointer; margin-top:auto;" onclick="logout()">Sair da conta</span>
+  </div>
+
+  <!-- CORRIDA AO VIVO (GPS) -->
+  <div id="scr-run" class="screen" style="padding-bottom:20px;">
+    <div class="badge-live" id="run-phase">Aquecimento · Andando</div>
+
+    <div class="map-box">
+      <div class="map-grid"></div>
+      <svg id="live-svg" width="320" height="210" viewBox="0 0 320 210" style="z-index:2;">
+        <polyline id="live-poly" fill="none" stroke="#A3E635" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" points="40,170" />
+        <circle id="live-dot" cx="40" cy="170" r="7" fill="#A3E635" />
+      </svg>
+      <span id="gps-status" class="mu" style="position:absolute; bottom:10px; left:14px; font-size:12px;">GPS ativo</span>
+    </div>
+
+    <div class="row">
+      <div class="card" style="text-align:center;">
+        <div class="big" style="font-size:28px;" id="run-km">0,00</div>
+        <div class="mu">KM</div>
+      </div>
+      <div class="card" style="text-align:center;">
+        <div class="big" style="font-size:28px;" id="run-time">00:00</div>
+        <div class="mu">TEMPO</div>
+      </div>
+      <div class="card" style="text-align:center;">
+        <div class="big" style="font-size:28px;" id="run-pace">--:--</div>
+        <div class="mu">RITMO</div>
+      </div>
+    </div>
+
+    <div class="row" style="margin-top:auto;">
+      <button class="btn sec" id="btn-pause" onclick="togglePause()">Pausar</button>
+      <button class="btn" onclick="finishRun()">Encerrar</button>
+    </div>
+  </div>
+
+  <!-- ABA 2: PROGRESSO -->
+  <div id="scr-progress" class="screen">
+    <h1>Progresso</h1>
+    <div class="row">
+      <div class="card">
+        <div class="big" id="prog-km">18,5</div>
+        <div class="mu">km no mês</div>
+      </div>
+      <div class="card">
+        <div class="big" id="prog-pace">5:32</div>
+        <div class="mu">ritmo médio /km</div>
+      </div>
+    </div>
+    <div id="activities-list" style="display:flex; flex-direction:column; gap:10px;"></div>
+  </div>
+
+  <!-- ABA 3: SOCIAL -->
+  <div id="scr-social" class="screen">
+    <h1>Social</h1>
+    <div class="seg">
+      <button class="active" onclick="switchSocial('rank', this)">Ranking</button>
+      <button onclick="switchSocial('chal', this)">Desafios</button>
+      <button onclick="switchSocial('ev', this)">Eventos</button>
+      <button onclick="switchSocial('fr', this)">Amigos</button>
+    </div>
+
+    <div id="soc-rank" style="display:flex; flex-direction:column; gap:10px;"></div>
+
+    <div id="soc-chal" class="hidden" style="display:flex; flex-direction:column; gap:10px;">
+      <button class="btn" onclick="createChallenge()">+ Criar novo desafio</button>
+      <div class="row">
+        <input id="join-code-input" placeholder="Entrar com código..." />
+        <button class="btn sm" style="min-height:50px;" onclick="joinChallenge()">Entrar</button>
+      </div>
+      <div id="chal-list" style="display:flex; flex-direction:column; gap:10px;"></div>
+    </div>
+
+    <div id="soc-ev" class="hidden" style="display:flex; flex-direction:column; gap:10px;">
+      <button class="btn" onclick="createEvent()">+ Criar evento de corrida</button>
+      <div id="ev-list" style="display:flex; flex-direction:column; gap:10px;"></div>
+    </div>
+
+    <div id="soc-fr" class="hidden" style="display:flex; flex-direction:column; gap:10px;">
+      <div class="row">
+        <input id="friend-input" placeholder="Nome do corredor..." />
+        <button class="btn sm" style="min-height:50px;" onclick="addFriend()">+ Add</button>
+      </div>
+      <div id="fr-list" style="display:flex; flex-direction:column; gap:10px;"></div>
+    </div>
+  </div>
+
+  <!-- ABA 4: FOTOS -->
+  <div id="scr-photos" class="screen">
+    <div class="between">
+      <h1>Fotos</h1>
+      <label class="btn sm" style="cursor:pointer;">
+        + Nova foto
+        <input type="file" accept="image/*" class="hidden" onchange="uploadPhoto(event)" />
+      </label>
+    </div>
+    <div id="photos-list" style="display:flex; flex-direction:column; gap:12px;"></div>
+  </div>
+
+  <!-- BARRA INFERIOR -->
+  <nav id="tabbar" class="tabbar hidden">
+    <button class="tab active" onclick="goTab('home', this)">
+      <svg viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
+      <span>Início</span>
+    </button>
+    <button class="tab" onclick="goTab('progress', this)">
+      <svg viewBox="0 0 24 24"><path d="M5 9.2h3V19H5zM10.6 5h2.8v14h-2.8zm5.6 8H19v6h-2.8z"/></svg>
+      <span>Progresso</span>
+    </button>
+    <button class="tab" onclick="goTab('social', this)">
+      <svg viewBox="0 0 24 24"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>
+      <span>Social</span>
+    </button>
+    <button class="tab" onclick="goTab('photos', this)">
+      <svg viewBox="0 0 24 24"><path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg>
+      <span>Fotos</span>
+    </button>
+  </nav>
+
+  <!-- MODAL: PLANOS -->
+  <div id="modal-plans" class="modal">
+    <h2>Qual é o seu objetivo?</h2>
+    <p class="mu">Escolha um plano para guiar seus treinos por voz.</p>
+    <div class="plan-opt" onclick="selectPlan('Primeiro 5K', 'Base aeróbica leve', '5 min andando, 8 × (1:00 correndo + 2:00 andando), 5 min desaquecimento.')">
+      <div class="ac" style="font-size:18px;">Primeiro 5K</div>
+      <div class="mu" style="margin-top:4px;">Evolução gradual de caminhada e trote (3x na semana).</div>
+    </div>
+    <div class="plan-opt" onclick="selectPlan('Emagrecer e Queimar', 'Queima rápida HIIT', '5 min andando, 10 × (1:00 correndo + 1:00 andando), 5 min desaquecimento.')">
+      <div class="ac" style="font-size:18px;">Emagrecer e Queimar</div>
+      <div class="mu" style="margin-top:4px;">Intervalados dinâmicos para gasto calórico (4x na semana).</div>
+    </div>
+    <div class="plan-opt" onclick="selectPlan('Melhorar Ritmo', 'Tiros de velocidade', '7 min andando, 8 × (2:00 correndo forte + 1:00 andando), 5 min desaquecimento.')">
+      <div class="ac" style="font-size:18px;">Melhorar Ritmo</div>
+      <div class="mu" style="margin-top:4px;">Tiros mais fortes com recuperação curta (3x na semana).</div>
+    </div>
+    <button class="btn sec" style="margin-top:auto;" onclick="closeModal('modal-plans')">Fechar</button>
+  </div>
+
+  <!-- MODAL: PAYWALL PULSE PRO -->
+  <div id="modal-paywall" class="modal">
+    <div class="between">
+      <span class="pill">PULSE PRO</span>
+      <button class="btn sec sm" onclick="closeModal('modal-paywall')">✕</button>
+    </div>
+    <h2 style="font-size:28px;">Evolua sua corrida sem limites</h2>
+    <p class="mu">Desbloqueie planos guiados por voz, mapas completos e desafios ilimitados.</p>
+
+    <div class="card" style="flex:none; display:flex; flex-direction:column; gap:10px;">
+      <div class="p">✅ Planos personalizados (5K, Emagrecer, Ritmo)</div>
+      <div class="p">✅ Treinador por voz em tempo real no GPS</div>
+      <div class="p">✅ Mapas detalhados das rotas salvas</div>
+      <div class="p">✅ Galeria privada ilimitada de fotos</div>
+    </div>
+
+    <div id="pw-annual" class="plan-opt selected" onclick="pickPrice('annual')">
+      <span class="pill" style="font-size:10px; margin-bottom:6px; display:inline-block;">ECONOMIZE 44%</span>
+      <div class="between">
+        <div><strong>Anual</strong><div class="mu">7 dias grátis · R$ 99,90/ano</div></div>
+        <div style="text-align:right;"><strong>R$ 8,32</strong><div class="mu">/mês</div></div>
+      </div>
+    </div>
+
+    <div id="pw-monthly" class="plan-opt" onclick="pickPrice('monthly')">
+      <div class="between">
+        <div><strong>Mensal</strong><div class="mu">Cancele quando quiser</div></div>
+        <div style="text-align:right;"><strong>R$ 14,90</strong><div class="mu">/mês</div></div>
+      </div>
+    </div>
+
+    <button class="btn" onclick="activatePro()">Assinar Pulse Pro</button>
+  </div>
+
+</div>
+
+<script>
+  let isPro = false;
+  let activities = [
+    { title: 'Intervalado leve', date: '12 dez', km: 4.20, time: '23:10', pace: '5:30' },
+    { title: 'Corrida livre', date: '10 dez', km: 5.10, time: '27:45', pace: '5:26' }
+  ];
+  let ranking = [
+    { name: 'joao.silva', km: 32.0, pts: '+18.4 pts' },
+    { name: 'Você', km: 18.5, pts: '+12.1 pts' },
+    { name: 'maria.run', km: 15.4, pts: '+9.5 pts' }
+  ];
+  let challenges = [
+    { name: 'Desafio 30 km no Mês', code: 'A9F3C1', meta: '30 km · Até 31/12' }
+  ];
+  let events = [
+    { name: 'Longão de Domingo', info: 'Dom, 06:30 · Praça Central', km: '8 km', joined: true }
+  ];
+  let friends = [
+    { name: 'joao.silva', status: 'Amigo conectado' },
+    { name: 'maria.run', status: 'Amigo conectado' }
+  ];
+  let photos = [];
+
+  function doLogin() {
+    document.getElementById('scr-login').classList.remove('active');
+    document.getElementById('tabbar').classList.remove('hidden');
+    goTab('home', document.querySelector('.tab'));
+    renderAll();
+  }
+
+  function logout() {
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.getElementById('tabbar').classList.add('hidden');
+    document.getElementById('scr-login').classList.add('active');
+  }
+
+  function goTab(name, el) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.getElementById('scr-' + name).classList.add('active');
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    if (el) el.classList.add('active');
+  }
+
+  function openModal(id) { document.getElementById(id).classList.add('open'); }
+  function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+  function handleOpenPlans() {
+    if (!isPro) return openModal('modal-paywall');
+    openModal('modal-plans');
+  }
+
+  function selectPlan(plan, title, desc) {
+    document.getElementById('plan-label').innerText = 'Plano: ' + plan;
+    document.getElementById('workout-title').innerText = title;
+    document.getElementById('workout-desc').innerText = desc;
+    closeModal('modal-plans');
+  }
+
+  function pickPrice(type) {
+    document.getElementById('pw-annual').classList.toggle('selected', type === 'annual');
+    document.getElementById('pw-monthly').classList.toggle('selected', type === 'monthly');
+  }
+
+  function activatePro() {
+    isPro = true;
+    document.getElementById('btn-pro-badge').innerText = 'PRO ATIVO ✓';
+    closeModal('modal-paywall');
+    alert('Bem-vindo ao Pulse Pro! Planos personalizados e desafios liberados.');
+  }
+
+  let timer = null, sec = 0, distM = 0, paused = false, pts = [[40, 170]];
+  function startRun(isInterval) {
+    sec = 0; distM = 0; paused = false; pts = [[40, 170]];
+    document.getElementById('btn-pause').innerText = 'Pausar';
+    document.getElementById('run-phase').innerText = isInterval ? 'Aquecimento · Andando' : 'Corrida livre';
+    document.getElementById('live-poly').setAttribute('points', '40,170');
+    document.getElementById('live-dot').setAttribute('cx', 40);
+    document.getElementById('live-dot').setAttribute('cy', 170);
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.getElementById('tabbar').classList.add('hidden');
+    document.getElementById('scr-run').classList.add('active');
+
+    if ('speechSynthesis' in window && isInterval) {
+      const u = new SpeechSynthesisUtterance('Iniciando treino. Aquecimento.');
+      u.lang = 'pt-BR';
+      speechSynthesis.speak(u);
+    }
+
+    timer = setInterval(() => {
+      if (paused) return;
+      sec++;
+      distM += 3.2;
+      const m = String(Math.floor(sec / 60)).padStart(2, '0');
+      const s = String(sec % 60).padStart(2, '0');
+      document.getElementById('run-time').innerText = `${m}:${s}`;
+      document.getElementById('run-km').innerText = (distM / 1000).toFixed(2).replace('.', ',');
+      document.getElementById('run-pace').innerText = '5:12';
+
+      if (isInterval && sec === 10) {
+        document.getElementById('run-phase').innerText = 'Série 1/8 · Correndo';
+      }
+
+      const last = pts[pts.length - 1];
+      const nx = Math.min(290, Math.max(30, last[0] + (Math.random() * 16 - 4)));
+      const ny = Math.min(185, Math.max(25, last[1] + (Math.random() * 14 - 9)));
+      pts.push([nx, ny]);
+      document.getElementById('live-poly').setAttribute('points', pts.map(p => p.join(',')).join(' '));
+      document.getElementById('live-dot').setAttribute('cx', nx);
+      document.getElementById('live-dot').setAttribute('cy', ny);
+    }, 1000);
+  }
+
+  function togglePause() {
+    paused = !paused;
+    document.getElementById('btn-pause').innerText = paused ? 'Retomar' : 'Pausar';
+  }
+
+  function finishRun() {
+    clearInterval(timer);
+    const addedKm = +(distM / 1000).toFixed(2);
+    if (addedKm > 0) {
+      activities.unshift({
+        title: document.getElementById('run-phase').innerText.split('·')[0].trim(),
+        date: 'Hoje',
+        km: addedKm,
+        time: document.getElementById('run-time').innerText,
+        pace: '5:12'
+      });
+    }
+    document.getElementById('tabbar').classList.remove('hidden');
+    goTab('progress', document.querySelectorAll('.tab')[1]);
+    renderAll();
+  }
+
+  function switchSocial(sub, btn) {
+    ['rank', 'chal', 'ev', 'fr'].forEach(k => document.getElementById('soc-' + k).classList.add('hidden'));
+    document.getElementById('soc-' + sub).classList.remove('hidden');
+    document.querySelectorAll('.seg button').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+  }
+
+  function createChallenge() {
+    if (!isPro) return openModal('modal-paywall');
+    const name = prompt('Nome do desafio:');
+    if (!name) return;
+    const code = Math.random().toString(36).substring(2, 8).toUpperCase();
+    challenges.unshift({ name, code, meta: '20 km · 7 dias' });
+    renderAll();
+  }
+
+  function joinChallenge() {
+    const inp = document.getElementById('join-code-input');
+    const code = inp.value.trim().toUpperCase();
+    if (!code) return;
+    challenges.unshift({ name: 'Desafio Grupo (' + code + ')', code, meta: '25 km · Em andamento' });
+    inp.value = '';
+    renderAll();
+  }
+
+  function createEvent() {
+    if (!isPro) return openModal('modal-paywall');
+    const name = prompt('Nome do evento:');
+    if (!name) return;
+    events.unshift({ name, info: 'Sáb, 07:00 · Parque Municipal', km: '5 km', joined: true });
+    renderAll();
+  }
+
+  function addFriend() {
+    const inp = document.getElementById('friend-input');
+    if (!inp.value.trim()) return;
+    friends.unshift({ name: inp.value.trim(), status: 'Pedido enviado' });
+    inp.value = '';
+    renderAll();
+  }
+
+  function uploadPhoto(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function(ev) {
+      photos.unshift({ title: activities[0]?.title || 'Corrida', date: 'Hoje', url: ev.target.result });
+      renderAll();
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function renderAll() {
+    const totalKm = activities.reduce((acc, a) => acc + a.km, 9.2);
+    document.getElementById('stat-km').innerText = totalKm.toFixed(1).replace('.', ',');
+    document.getElementById('prog-km').innerText = totalKm.toFixed(1).replace('.', ',');
+
+    document.getElementById('activities-list').innerHTML = activities.map(a => `
+      <div class="card between" style="flex:none;">
+        <div><strong>${a.title}</strong><div class="mu">${a.date} · Rota GPS salva</div></div>
+        <div class="mu">${a.km.toFixed(2).replace('.', ',')} km · ${a.time}</div>
+      </div>
+    `).join('');
+
+    document.getElementById('soc-rank').innerHTML = ranking.map((r, i) => `
+      <div class="card between" style="flex:none;">
+        <div><strong>#${i + 1} · ${r.name}</strong><div class="mu">${r.km.toFixed(1).replace('.', ',')} km no mês</div></div>
+        <span class="ac">${r.pts}</span>
+      </div>
+    `).join('');
+
+    document.getElementById('chal-list').innerHTML = challenges.map(c => `
+      <div class="card" style="flex:none;">
+        <div class="between"><strong>${c.name}</strong><span class="ac">Cód: ${c.code}</span></div>
+        <div class="mu" style="margin-top:4px;">${c.meta}</div>
+      </div>
+    `).join('');
+
+    document.getElementById('ev-list').innerHTML = events.map((ev, i) => `
+      <div class="card" style="flex:none;">
+        <div class="between"><strong>${ev.name}</strong><span class="ac">${ev.km}</span></div>
+        <div class="mu" style="margin:4px 0 10px;">${ev.info}</div>
+        <button class="btn sm ${ev.joined ? 'sec' : ''}" onclick="events[${i}].joined=!events[${i}].joined;renderAll()">
+          ${ev.joined ? 'Presença confirmada ✓' : 'Participar'}
+        </button>
+      </div>
+    `).join('');
+
+    document.getElementById('fr-list').innerHTML = friends.map(f => `
+      <div class="card between" style="flex:none;">
+        <div><strong>${f.name}</strong><div class="mu">${f.status}</div></div>
+      </div>
+    `).join('');
+
+    document.getElementById('photos-list').innerHTML = photos.length
+      ? photos.map((p, i) => `
+          <div class="photo-card">
+            <img src="${p.url}" alt="Foto treino" />
+            <div class="between" style="padding:14px;">
+              <div><strong>${p.title}</strong><div class="mu">${p.date}</div></div>
+              <span style="color:var(--er); font-weight:800; cursor:pointer;" onclick="photos.splice(${i},1);renderAll()">Remover</span>
+            </div>
+          </div>
+        `).join('')
+      : '<p class="mu">Suas fotos privadas de treino aparecerão aqui. Toque em "+ Nova foto" acima.</p>';
+  }
+</script>
+</body>
+</html>
